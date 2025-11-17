@@ -1,6 +1,8 @@
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import ValidationError
+from typing import Any, Dict
 
 app = FastAPI()
 
@@ -63,6 +65,26 @@ def test_database():
     response["database_name"] = "✅ Set" if os.getenv("DATABASE_NAME") else "❌ Not Set"
     
     return response
+
+# -----------------------------
+# Contact Form Endpoint (Sylexo)
+# -----------------------------
+@app.post("/api/contact")
+def submit_contact(payload: Dict[str, Any]):
+    """Accept contact form submissions and store in MongoDB."""
+    try:
+        from schemas import ContactMessage
+        from database import create_document
+
+        # Validate with Pydantic
+        contact = ContactMessage(**payload)
+        # Persist to database
+        inserted_id = create_document("contactmessage", contact)
+        return {"success": True, "id": inserted_id}
+    except ValidationError as e:
+        raise HTTPException(status_code=422, detail=e.errors())
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 if __name__ == "__main__":
